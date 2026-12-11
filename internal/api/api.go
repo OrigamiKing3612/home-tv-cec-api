@@ -20,6 +20,7 @@ import (
 
 type Control interface {
 	Select(context.Context, int) error
+	Power(context.Context, bool) error
 	Status() controller.Status
 }
 
@@ -71,15 +72,10 @@ func New(control Control, token string, labels [3]string, timeout time.Duration)
 		r.Get("/status", func(w http.ResponseWriter, r *http.Request) {
 			write(w, http.StatusOK, a.control.Status())
 		})
-		r.HandleFunc("/input/{id}", func(w http.ResponseWriter, r *http.Request) {
-			if r.Method != http.MethodPost {
-				w.Header().Set("Allow", http.MethodPost)
-				fail(w, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed")
-				return
-			}
-			a.selectInput(w, r)
-		})
-		for _, p := range []string{"/power/on", "/power/off", "/volume/up", "/volume/down", "/volume/mute"} {
+		r.Post("/input/{id}", a.selectInput)
+		r.Post("/power/on", a.power(true))
+		r.Post("/power/off", a.power(false))
+		for _, p := range []string{"/volume/up", "/volume/down", "/volume/mute"} {
 			r.Post(p, func(w http.ResponseWriter, r *http.Request) {
 				fail(w, http.StatusNotImplemented, "not_implemented", "Control has not been validated")
 			})
@@ -139,6 +135,33 @@ func (a *API) selectInput(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid_input", "Input must be 1, 2, or 3")
 		return
 	}
+	a.command(w, r, map[string]any{
+		"command":        "input.select",
+		"requestedInput": id,
+		"result":         "sent",
+		"verified":       false,
+	}, func(ctx context.Context) error {
+		return a.control.Select(ctx, id)
+	})
+}
+
+func (a *API) power(on bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		operation := "power.off"
+		if on {
+			operation = "power.on"
+		}
+		a.command(w, r, map[string]any{
+			"command":  operation,
+			"result":   "sent",
+			"verified": false,
+		}, func(ctx context.Context) error {
+			return a.control.Power(ctx, on)
+		})
+	}
+}
+
+func (a *API) command(w http.ResponseWriter, r *http.Request, response any, send func(context.Context) error) {
 	if !a.commandLimit.Allow() {
 		w.Header().Set("Retry-After", "2")
 		fail(w, http.StatusTooManyRequests, "rate_limited", "Too many commands")
@@ -146,15 +169,10 @@ func (a *API) selectInput(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), a.timeout)
 	defer cancel()
-	err = a.control.Select(ctx, id)
+	err := send(ctx)
 	switch {
 	case err == nil:
-		write(w, http.StatusOK, map[string]any{
-			"command":        "input.select",
-			"requestedInput": id,
-			"result":         "sent",
-			"verified":       false,
-		})
+		write(w, http.StatusOK, response)
 	case errors.Is(err, controller.ErrBusy):
 		fail(w, http.StatusTooManyRequests, "controller_busy", "CEC controller is busy")
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):

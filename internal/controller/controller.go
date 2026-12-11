@@ -95,6 +95,28 @@ func (c *Controller) Select(ctx context.Context, input int) error {
 	if input < 1 || input > 3 {
 		return errors.New("invalid input")
 	}
+	return c.execute(ctx, "input.select", func() error {
+		if err := cec.Select(ctx, c.runner, input); err != nil {
+			return err
+		}
+		c.mu.Lock()
+		c.status.LastRequestedInput = &input
+		c.mu.Unlock()
+		return nil
+	})
+}
+
+func (c *Controller) Power(ctx context.Context, on bool) error {
+	operation := "power.off"
+	if on {
+		operation = "power.on"
+	}
+	return c.execute(ctx, operation, func() error {
+		return cec.Power(ctx, c.runner, on)
+	})
+}
+
+func (c *Controller) execute(ctx context.Context, operation string, send func() error) error {
 	select {
 	case c.gate <- struct{}{}:
 		defer func() { <-c.gate }()
@@ -105,11 +127,10 @@ func (c *Controller) Select(ctx context.Context, input int) error {
 		return cec.ErrUnavailable
 	}
 	start := time.Now()
-	err := cec.Select(ctx, c.runner, input)
+	err := send()
 	c.log.Info(
 		"CEC command",
-		"operation", "input.select",
-		"input", input,
+		"operation", operation,
 		"duration", time.Since(start),
 		"error", err,
 	)
@@ -122,7 +143,6 @@ func (c *Controller) Select(ctx context.Context, input int) error {
 	}
 	now := time.Now()
 	c.mu.Lock()
-	c.status.LastRequestedInput = &input
 	c.status.LastCommandAt = &now
 	c.mu.Unlock()
 	return nil

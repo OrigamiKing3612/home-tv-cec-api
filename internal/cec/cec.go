@@ -72,7 +72,7 @@ func (r ExecRunner) Run(ctx context.Context, args ...string) (string, error) {
 		r.Log.Warn("CEC adapter unavailable", "output", s)
 		return s, ErrUnavailable
 	}
-	if len(args) > 1 && args[1] == "--active-source" && !transmitted(s) {
+	if len(args) > 0 && args[0] == "--verbose" && !transmitted(s) {
 		r.Log.Warn("CEC transmission was not confirmed", "output", s)
 	}
 	return s, nil
@@ -148,7 +148,19 @@ func Select(ctx context.Context, r Runner, input int) error {
 	if input < 1 || input > 3 {
 		return fmt.Errorf("invalid input")
 	}
-	out, err := r.Run(ctx, "--verbose", "--active-source", fmt.Sprintf("phys-addr=%d.0.0.0", input))
+	return send(ctx, r, "--active-source", fmt.Sprintf("phys-addr=%d.0.0.0", input))
+}
+
+func Power(ctx context.Context, r Runner, on bool) error {
+	command := "--standby"
+	if on {
+		command = "--image-view-on"
+	}
+	return send(ctx, r, "--to", "0", command)
+}
+
+func send(ctx context.Context, r Runner, args ...string) error {
+	out, err := r.Run(ctx, append([]string{"--verbose"}, args...)...)
 	if err != nil {
 		return err
 	}
