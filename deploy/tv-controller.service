@@ -1,0 +1,22 @@
+[Unit]
+Description=TV HDMI-CEC Controller
+After=network.target
+
+[Service]
+Type=simple
+User=tv-controller
+Group=tv-controller
+# Replace video with the device's actual group.
+SupplementaryGroups=video
+EnvironmentFile=/etc/tv-controller.env
+ExecStart=/usr/local/bin/tv-controller
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

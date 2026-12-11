@@ -1,0 +1,32 @@
+version: "2"
+run:
+  tests: true
+  timeout: "5m"
+linters:
+  enable:
+    - govet
+    - errcheck
+    - exhaustruct_v5
+    - exhaustive
+    - sqlclosecheck
+    - canonicalheader
+    - containedctx
+    - fatcontext
+    - godox
+    - misspell
+    - modernize
+  exclusions:
+    paths:
+      - "./internal/database/"
+  settings:
+    exhaustruct_v5:
+      allow-empty: true
+      explicit-mode: true
+      enforce-patterns:
+        - ".*github.com/origamiking3612/home-tv-cec-api/.*"
+      ignore-patterns:
+        - "Claims"
+    errcheck:
+      exclude-functions:
+        - "(*encoding/json.Encoder).Encode"
+        - "encoding/json/v2.MarshalWrite"
