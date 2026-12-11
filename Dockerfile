@@ -5,8 +5,10 @@ RUN go mod download
 COPY . .
 ARG TARGETOS
 ARG TARGETARCH
+ARG VERSION=0.0.0
+ARG COMMIT=none
 RUN test "$TARGETOS" = linux && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags="-s -w" -o /tv-controller ./cmd/tv-controller
+    go build -trimpath -ldflags="-s -w -X main.version=$VERSION -X main.commit=$COMMIT" -o /tv-controller ./cmd/tv-controller
 
 FROM debian:bookworm-slim
 RUN apt-get update \

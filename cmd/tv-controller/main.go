@@ -16,6 +16,9 @@ import (
 	"github.com/origamiking3612/home-tv-cec-api/internal/controller"
 )
 
+var version = "0.0.0"
+var commit = "none"
+
 func run() error {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	cfg, err := config.Load()
@@ -46,7 +49,7 @@ func run() error {
 	go func() {
 		result <- server.ListenAndServe()
 	}()
-	log.Info("server starting", "address", cfg.Listen)
+	log.Info("server starting", "address", cfg.Listen, "version", version, "commit", commit)
 	select {
 	case err = <-result:
 		stop()
