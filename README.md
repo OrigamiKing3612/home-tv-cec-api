@@ -27,3 +27,26 @@ curl -X POST http://127.0.0.1:8088/power/off \
 ```
 
 A successful response means the command was transmitted, not that the TV changed power state. Power control and wake from standby still need testing on the TV; some TVs disable CEC while off. `/status` keeps power as `unknown` because the service does not observe the TV's power state.
+
+## Active input
+
+`/status` reports the TV's current HDMI input as `activeInput`. The service follows CEC announcements, so it also sees changes made with the TV remote:
+
+```sh
+curl http://127.0.0.1:8088/status \
+  -H "Authorization: Bearer $TV_API_TOKEN"
+```
+
+`activeInput` is `null` when the input is unknown or the TV is showing a built-in app or tuner. It stays `null` after a restart until an input is selected or the TV announces a change. Some TVs do not announce switches to devices without CEC, which leaves the previous value in place.
+
+Monitoring requires `CAP_NET_ADMIN`. `compose.yaml` and the systemd unit grant it; with `docker run`, add `--cap-add NET_ADMIN`. Without it, commands still work, but `monitorReady` is `false` and `activeInput` stays `null`.
+
+### Bitfocus Companion
+
+1. Add a Generic HTTP connection and a custom variable named `tv_status`.
+2. Add a trigger that sends `GET /status` every 2 seconds with the header `{"Authorization":"Bearer <token>"}` and stores the JSON response in `tv_status`.
+3. On each input button, add the internal feedback that checks a boolean expression, using that button's input number:
+
+```
+jsonpath($(custom:tv_status), '$.activeInput') == 1
+```

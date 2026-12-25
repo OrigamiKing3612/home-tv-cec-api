@@ -14,6 +14,7 @@ var ErrBusy = errors.New("controller busy")
 
 type Status struct {
 	AdapterReady       bool       `json:"adapterReady"`
+	MonitorReady       bool       `json:"monitorReady"`
 	PhysicalAddress    *string    `json:"physicalAddress"`
 	Power              string     `json:"power"`
 	ActiveInput        *int       `json:"activeInput"`
@@ -41,6 +42,7 @@ func New(r cec.Runner, osd string, log *slog.Logger) *Controller {
 		status: Status{
 			Power:              "unknown",
 			AdapterReady:       false,
+			MonitorReady:       false,
 			PhysicalAddress:    nil,
 			ActiveInput:        nil,
 			LastRequestedInput: nil,
@@ -91,6 +93,49 @@ func (c *Controller) Run(ctx context.Context) {
 	}
 }
 
+type Monitor interface {
+	Monitor(context.Context, func(cec.Observation)) error
+}
+
+// RunMonitor tracks the active input, restarting the monitor when it stops.
+func (c *Controller) RunMonitor(ctx context.Context, monitor Monitor) {
+	lastError := ""
+	for {
+		err := monitor.Monitor(ctx, func(o cec.Observation) {
+			lastError = ""
+			c.observe(o)
+		})
+		c.mu.Lock()
+		c.status.MonitorReady = false
+		c.status.ActiveInput = nil
+		c.status.ObservedAt = nil
+		c.mu.Unlock()
+		if ctx.Err() != nil {
+			return
+		}
+		if message := err.Error(); message != lastError {
+			c.log.Warn("CEC monitor unavailable; active input is unknown", "error", err)
+			lastError = message
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(10 * time.Second):
+		}
+	}
+}
+
+func (c *Controller) observe(o cec.Observation) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.status.MonitorReady = true
+	c.status.ActiveInput = o.Input
+	c.status.ObservedAt = nil
+	if !o.Reset {
+		c.status.ObservedAt = new(time.Now())
+	}
+}
+
 func (c *Controller) Select(ctx context.Context, input int) error {
 	if input < 1 || input > 3 {
 		return errors.New("invalid input")
@@ -101,6 +146,11 @@ func (c *Controller) Select(ctx context.Context, input int) error {
 		}
 		c.mu.Lock()
 		c.status.LastRequestedInput = &input
+		// The monitor ignores our own transmissions. Without it, a later change
+		// would go unseen, so leave the active input unknown.
+		if c.status.MonitorReady {
+			c.status.ActiveInput = &input
+		}
 		c.mu.Unlock()
 		return nil
 	})

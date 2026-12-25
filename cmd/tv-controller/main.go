@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -32,11 +33,11 @@ func run() error {
 		Timeout: cfg.Timeout,
 		Log:     log,
 	}, cfg.OSD, log)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		c.Run(ctx)
-	}()
+	var workers sync.WaitGroup
+	workers.Go(func() { c.Run(ctx) })
+	workers.Go(func() {
+		c.RunMonitor(ctx, cec.ExecMonitor{Command: cfg.MonitorCommand, Device: cfg.Device})
+	})
 	server := &http.Server{
 		Addr:              cfg.Listen,
 		Handler:           api.New(c, cfg.Token, cfg.Labels, cfg.Timeout),
@@ -61,7 +62,7 @@ func run() error {
 			_ = server.Close()
 		}
 	}
-	<-done
+	workers.Wait()
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}

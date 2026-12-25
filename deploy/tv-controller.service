@@ -12,6 +12,9 @@ EnvironmentFile=/etc/tv-controller.env
 ExecStart=/usr/local/bin/tv-controller
 Restart=on-failure
 RestartSec=5s
+# Lets cec-ctl monitor CEC traffic to track the active input.
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

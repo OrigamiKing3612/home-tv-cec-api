@@ -6,6 +6,9 @@ services:
       - /dev/cec0:/dev/cec0
     group_add:
       - "${TV_CEC_GID:?Set TV_CEC_GID to the numeric group ID of /dev/cec0}"
+    # Lets cec-ctl monitor CEC traffic to track the active input.
+    cap_add:
+      - NET_ADMIN
     environment:
       TV_API_TOKEN: "${TV_API_TOKEN:?Set TV_API_TOKEN to a strong secret}"
       TV_LISTEN_ADDR: 0.0.0.0:8088

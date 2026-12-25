@@ -7,12 +7,13 @@ import (
 )
 
 type Config struct {
-	Listen  string
-	Device  string
-	OSD     string
-	Token   string
-	Timeout time.Duration
-	Labels  [3]string
+	Listen         string
+	MonitorCommand string
+	Device         string
+	OSD            string
+	Token          string
+	Timeout        time.Duration
+	Labels         [3]string
 }
 
 func env(key, fallback string) string {
@@ -25,11 +26,12 @@ func env(key, fallback string) string {
 
 func Load() (Config, error) {
 	cfg := Config{
-		Listen:  env("TV_LISTEN_ADDR", "127.0.0.1:8088"),
-		Device:  env("TV_CEC_DEVICE", "/dev/cec0"),
-		OSD:     env("TV_CEC_OSD_NAME", "origami-7"),
-		Token:   os.Getenv("TV_API_TOKEN"),
-		Timeout: 0,
+		Listen:         env("TV_LISTEN_ADDR", "127.0.0.1:8088"),
+		Device:         env("TV_CEC_DEVICE", "/dev/cec0"),
+		MonitorCommand: env("TV_CEC_MONITOR_COMMAND", "cec-ctl"),
+		OSD:            env("TV_CEC_OSD_NAME", "origami-7"),
+		Token:          os.Getenv("TV_API_TOKEN"),
+		Timeout:        0,
 		Labels: [3]string{
 			env("TV_INPUT_1_LABEL", "HDMI 1"),
 			env("TV_INPUT_2_LABEL", "HDMI 2"),
