@@ -47,3 +47,27 @@ func TestPower(t *testing.T) {
 		})
 	}
 }
+
+func TestPowerStatus(t *testing.T) {
+	const query = "\nTransmit from Playback Device 1 to TV (4 to 0):\nGIVE_DEVICE_POWER_STATUS (0x8f)\n"
+	const reply = query + "    Received from TV (0):\n    REPORT_POWER_STATUS (0x90):\n\tpwr-state: "
+	for _, tc := range []struct {
+		output string
+		err    error
+		want   string
+	}{
+		{reply + "on (0x00)\n", nil, "on"},
+		{reply + "standby (0x01)\n", nil, "off"},
+		{reply + "to-on (0x02)\n", nil, "turning_on"},
+		{reply + "to-standby (0x03)\n", nil, "turning_off"},
+		{query + "\tTx, Not Acknowledged (4), Max Retries\n", nil, "unknown"},
+		{query + "    Received from TV (0):\n    FEATURE_ABORT (0x00):\n\tabort-msg: 143 (0x8f, GIVE_DEVICE_POWER_STATUS)\n\treason: unrecognized-op (0x00)\n", nil, "unknown"},
+		{"", ErrUnavailable, "unknown"},
+	} {
+		runner := &powerRunner{args: nil, output: tc.output, err: tc.err}
+		got, err := PowerStatus(context.Background(), runner)
+		if got != tc.want || !errors.Is(err, tc.err) {
+			t.Errorf("output %q: got %q, %v; want %q", tc.output, got, err, tc.want)
+		}
+	}
+}

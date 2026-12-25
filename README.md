@@ -26,7 +26,9 @@ curl -X POST http://127.0.0.1:8088/power/off \
   -H "Authorization: Bearer $TV_API_TOKEN"
 ```
 
-A successful response means the command was transmitted, not that the TV changed power state. Power control and wake from standby still need testing on the TV; some TVs disable CEC while off. `/status` keeps power as `unknown` because the service does not observe the TV's power state.
+A successful response means the command was transmitted, not that the TV changed power state. Power control and wake from standby still need testing on the TV; some TVs disable CEC while off.
+
+The service asks the TV for its power state every 5 seconds. `/status` reports it as `power`: `on`, `off`, `turning_on`, `turning_off`, or `unknown` when the TV does not answer. Some TVs do not answer while off, so `unknown` can also mean off.
 
 ## Active input
 
@@ -49,4 +51,10 @@ Monitoring requires `CAP_NET_ADMIN`. `compose.yaml` and the systemd unit grant i
 
 ```
 jsonpath($(custom:tv_status), '$.activeInput') == 1
+```
+
+For a power button, use:
+
+```
+jsonpath($(custom:tv_status), '$.power') == 'on'
 ```

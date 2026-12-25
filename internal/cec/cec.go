@@ -169,3 +169,24 @@ func send(ctx context.Context, r Runner, args ...string) error {
 	}
 	return nil
 }
+
+var powerStatusRE = regexp.MustCompile(`REPORT_POWER_STATUS \(0x90\):\s+pwr-state: [^\n]*\(0x0([0-3])\)`)
+
+// PowerStatus asks the TV for its power state: on, off, turning_on,
+// turning_off, or unknown if it does not answer.
+func PowerStatus(ctx context.Context, r Runner) (string, error) {
+	out, err := r.Run(ctx, "--skip-info", "--to", "0", "--give-device-power-status")
+	if err != nil {
+		return "unknown", err
+	}
+	m := powerStatusRE.FindStringSubmatch(out)
+	if m == nil {
+		return "unknown", nil
+	}
+	return map[string]string{
+		"0": "on",
+		"1": "off",
+		"2": "turning_on",
+		"3": "turning_off",
+	}[m[1]], nil
+}

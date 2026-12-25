@@ -35,6 +35,7 @@ func run() error {
 	}, cfg.OSD, log)
 	var workers sync.WaitGroup
 	workers.Go(func() { c.Run(ctx) })
+	workers.Go(func() { c.RunPower(ctx) })
 	workers.Go(func() {
 		c.RunMonitor(ctx, cec.ExecMonitor{Command: cfg.MonitorCommand, Device: cfg.Device})
 	})

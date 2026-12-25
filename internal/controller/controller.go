@@ -93,6 +93,36 @@ func (c *Controller) Run(ctx context.Context) {
 	}
 }
 
+// checkPower does not take the gate, so polling never makes a command fail as
+// busy. The kernel serializes transmissions on the bus.
+func (c *Controller) checkPower(ctx context.Context) {
+	power := "unknown"
+	if c.Status().AdapterReady {
+		var err error
+		power, err = cec.PowerStatus(ctx, c.runner)
+		if err != nil && ctx.Err() == nil {
+			c.log.Warn("TV power status unavailable", "error", err)
+		}
+	}
+	c.mu.Lock()
+	c.status.Power = power
+	c.mu.Unlock()
+}
+
+// RunPower polls the TV's power state.
+func (c *Controller) RunPower(ctx context.Context) {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			c.checkPower(ctx)
+		}
+	}
+}
+
 type Monitor interface {
 	Monitor(context.Context, func(cec.Observation)) error
 }
